@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ropewalk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0e0b'/%3E%3Cpath d='M3 20 Q8 6 13 20 T23 20 T31 14' fill='none' stroke='%2378f0a8' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{
+  --void:#070a08; --panel:#0e1310; --bezel:#151c17; --edge:#232d26; --grat:#1d2a21;
+  --text:#c9d6cc; --dim:#7f9184; --faint:#4d5d51;
+  --ph:#78f0a8; --warn:#ffb547; --fault:#ff5e4d;
+  --c0:#78f0a8; --c1:#ffb547; --c2:#5fd3ff; --c3:#ff7ad9; --c4:#d6e86a; --c5:#b9a6ff;
+  --label:"Bahnschrift SemiCondensed","Bahnschrift","Arial Narrow",sans-serif;
+  --read:"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--void);color:var(--text);font:14px/1.45 var(--mono);min-height:100vh;
+  background-image:radial-gradient(1200px 600px at 50% -10%, #12201733, transparent 70%)}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 16px 36px}
+.k{font:600 11px/1 var(--label);letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+
+/* rack panel */
+.panel{background:linear-gradient(#111813,#0c110e);border:1px solid var(--edge);border-radius:6px;position:relative;
+  box-shadow:0 1px 0 #ffffff0a inset, 0 10px 30px #0008}
+.panel::before,.panel::after{content:"";position:absolute;top:9px;width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#3a463d,#141a16);box-shadow:0 0 0 1px #000}
+.panel::before{left:9px}.panel::after{right:9px}
+
+header{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;padding:16px 26px}
+.call{display:flex;align-items:center;gap:14px}
+h1{margin:0;font:700 30px/1 var(--label);letter-spacing:.32em;text-transform:uppercase;color:#e4efe7}
+.call small{display:block;margin-top:5px}
+.lamps{display:flex;gap:18px;justify-content:center}
+.lamp{display:flex;align-items:center;gap:8px}
+.lamp i{width:9px;height:9px;border-radius:50%;background:#1c241e;box-shadow:0 0 0 1px #000 inset}
+.lamp.on i{background:var(--ph);box-shadow:0 0 8px var(--ph),0 0 2px #fff inset}
+.lamp.warn i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.lamp.bad i{background:var(--fault);box-shadow:0 0 8px var(--fault)}
+.big{text-align:right}
+.big b{display:block;font:600 42px/1 var(--read);font-variant-numeric:tabular-nums;color:var(--ph);text-shadow:0 0 14px #78f0a855}
+.big .k{display:block;margin-top:4px}
+
+/* tuner */
+.tuner{margin-top:14px;padding:18px 26px 16px}
+.freq{display:flex;border:1px solid var(--edge);background:#050806;border-radius:4px;box-shadow:0 0 0 3px #0b100d inset}
+.freq > span{padding:0 0 0 14px;display:flex;align-items:center;color:var(--ph);font:600 13px var(--mono)}
+.freq input{flex:1;min-width:0;border:0;background:transparent;color:#e4efe7;font:15px var(--mono);padding:14px 12px;outline:none;caret-color:var(--ph)}
+.freq input::placeholder{color:var(--faint)}
+.key{font:700 14px/1 var(--label);letter-spacing:.24em;text-transform:uppercase;cursor:pointer;border:0;border-left:1px solid var(--edge);
+  background:linear-gradient(#1b2b20,#122017);color:var(--ph);padding:0 26px;border-radius:0 4px 4px 0;display:flex;align-items:center;gap:10px}
+.key:hover{background:linear-gradient(#21382a,#17291d)}
+.key.abort{color:var(--fault);background:linear-gradient(#2b1a17,#1f1210)}
+.knobs{display:flex;flex-wrap:wrap;gap:16px 30px;margin-top:14px;align-items:center}
+.knobs label{display:flex;align-items:center;gap:10px}
+.knobs input[type=text]{font:13px var(--mono);background:transparent;border:0;border-bottom:1px solid var(--edge);color:var(--text);padding:4px 2px;width:300px;max-width:60vw;outline:none}
+.knobs input[type=text]:focus{border-color:var(--ph)}
+.detent{display:inline-flex;gap:4px}
+.detent button{font:600 12px/1 var(--mono);width:28px;height:24px;background:#0a0f0c;color:var(--dim);border:1px solid var(--edge);border-radius:3px;cursor:pointer}
+.detent button[aria-pressed=true]{color:#06100a;background:var(--ph);border-color:var(--ph);box-shadow:0 0 10px #78f0a866}
+
+/* scope */
+.scopewrap{margin-top:14px;padding:18px 26px 18px}
+.scopehead{display:flex;justify-content:space-between;gap:16px;align-items:baseline;margin-bottom:10px}
+.file{font:600 15px var(--mono);color:#e4efe7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.file.idle{color:var(--faint)}
+.mode{font:600 11px var(--label);letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;color:var(--dim)}
+.mode.many{color:var(--ph)} .mode.one{color:var(--warn)}
+.screen{position:relative;background:#030604;border:1px solid #000;border-radius:8px;box-shadow:0 0 0 4px #0b110d, 0 0 40px #78f0a80d inset;overflow:hidden}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px), radial-gradient(ellipse at center,transparent 60%,#0008)}
+canvas#scope{display:block;width:100%;height:260px}
+.scale{position:absolute;left:10px;top:8px;font:11px var(--mono);color:var(--faint)}
+.band{margin-top:14px}
+.band .k{display:flex;justify-content:space-between}
+canvas#band{display:block;width:100%;height:30px;margin-top:8px;border-radius:3px;background:#030604;box-shadow:0 0 0 1px #000, 0 0 0 3px #0b110d}
+.ruler{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--faint);margin-top:5px}
+.readouts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px;border-top:1px solid var(--edge)}
+.ro{padding:12px 14px 0 0}
+.ro + .ro{padding-left:16px;border-left:1px solid var(--edge)}
+.ro b{display:block;margin-top:8px;font:600 28px/1 var(--read);font-variant-numeric:tabular-nums;color:#e4efe7;white-space:nowrap}
+.ro b small{font:500 12px var(--label);color:var(--dim);letter-spacing:.1em;margin-left:4px}
+.ro b.gain{color:var(--ph)}
+.err{margin-top:12px;color:var(--fault);display:none}
+
+/* channels */
+.channels{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.ch{padding:16px 18px 14px;--c:var(--c0)}
+.ch.off{opacity:.42}
+.chtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chid{font:700 12px var(--label);letter-spacing:.2em;color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 50%,transparent)}
+.sw{position:relative;width:38px;height:20px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw span{position:absolute;inset:0;border-radius:10px;background:#0a0f0c;border:1px solid var(--edge);transition:.15s}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--faint);transition:.15s}
+.sw input:checked + span{border-color:var(--c)}
+.sw input:checked + span::after{left:21px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.sw input:focus-visible + span{outline:2px solid var(--c);outline-offset:2px}
+.chname{margin-top:10px;font:600 17px/1.2 var(--label);color:#e4efe7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font:12px var(--mono);color:var(--faint)}
+.meter{display:flex;align-items:baseline;gap:6px;margin-top:12px}
+.meter b{font:600 34px/1 var(--read);font-variant-numeric:tabular-nums;color:var(--c);text-shadow:0 0 12px color-mix(in srgb,var(--c) 35%,transparent)}
+.meter small{color:var(--dim);font:500 12px var(--label);letter-spacing:.1em}
+.leds{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:10px;height:8px}
+.leds i{background:#121a15;border-radius:1px}
+.leds i.lit{background:var(--c);box-shadow:0 0 5px color-mix(in srgb,var(--c) 70%,transparent)}
+.chfoot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:12px;color:var(--dim)}
+.chfoot .st{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chnote{margin-top:6px;font-size:12px;color:var(--fault)}
+.empty{padding:18px;color:var(--dim);border:1px dashed var(--edge);border-radius:6px}
+
+/* log */
+.log{margin-top:14px;padding:16px 26px 10px}
+.log .row{display:grid;grid-template-columns:1fr 100px 100px 80px 130px;gap:12px;padding:9px 0;border-top:1px solid var(--edge);align-items:center;font-size:13px}
+.log .row:first-of-type{margin-top:10px}
+.log .f{color:#e4efe7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log .m{color:var(--dim);text-align:right}
+.log .g{color:var(--ph);text-align:right;font-weight:600}
+.log .x{color:var(--fault)}
+.lnk{background:none;border:0;color:var(--ph);font:600 11px var(--label);letter-spacing:.16em;text-transform:uppercase;cursor:pointer;text-align:right;padding:0}
+.lnk:hover{text-decoration:underline}
+footer{margin-top:22px;font-size:12px;color:var(--faint);max-width:760px}
+
+@media (max-width:760px){
+  header{grid-template-columns:1fr auto}
+  .lamps{grid-column:1 / -1;grid-row:2;justify-content:flex-start;flex-wrap:wrap}
+  h1{font-size:22px;letter-spacing:.24em}
+  .big b{font-size:30px}
+  .tuner,.scopewrap,.log{padding-left:16px;padding-right:16px}
+  header{padding:16px}
+  .freq{flex-direction:column}
+  .key{border-left:0;border-top:1px solid var(--edge);border-radius:0 0 4px 4px;padding:14px;justify-content:center}
+  canvas#scope{height:200px}
+  .readouts{grid-template-columns:repeat(2,1fr)}
+  .ro:nth-child(3){padding-left:0;border-left:0}
+  .log .row{grid-template-columns:1fr auto}
+  .log .row .m{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="panel">
+    <div class="call">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 22 L12 38 M20 22 L28 38 M15 32 H25" stroke="#c9d6cc" stroke-width="2" fill="none"/>
+        <circle cx="20" cy="18" r="3" fill="var(--ph)"/>
+        <path d="M13 11 a10 10 0 0 0 0 14 M27 11 a10 10 0 0 1 0 14" stroke="var(--ph)" stroke-width="2" fill="none" opacity=".8"/>
+        <path d="M8 6 a17 17 0 0 0 0 24 M32 6 a17 17 0 0 1 0 24" stroke="var(--ph)" stroke-width="2" fill="none" opacity=".4"/>
+      </svg>
+      <div><h1>Ropewalk</h1><small class="k" id="ver">multi-link receiver</small></div>
+    </div>
+    <div class="lamps">
+      <div class="lamp on" id="lpPower"><i></i><span class="k">Power</span></div>
+      <div class="lamp" id="lpRx"><i></i><span class="k">Receiving</span></div>
+      <div class="lamp" id="lpSplit"><i></i><span class="k">Split ranges</span></div>
+      <div class="lamp" id="lpFault"><i></i><span class="k">Fault</span></div>
+    </div>
+    <div class="big"><b id="now">0.0</b><span class="k">Mb/s combined</span></div>
+  </header>
+
+  <section class="panel tuner">
+    <div class="k" style="margin-bottom:10px">Source · paste the address of the file itself, not the page it is on</div>
+    <form class="freq" id="slip">
+      <span>RX&gt;</span>
+      <input id="url" type="url" required placeholder="https://mirror.example.org/big-file.iso" autocomplete="off" spellcheck="false">
+      <button class="key" id="go" type="submit"><span>Receive</span>
+        <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h12M9 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+      </button>
+    </form>
+    <div class="knobs">
+      <label><span class="k">Save to</span><input type="text" id="dir" spellcheck="false"></label>
+      <label><span class="k">Lines per channel</span>
+        <span class="detent" id="conns"><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button></span>
+      </label>
+      <label><span class="k">SHA-256</span><input type="text" id="sha" placeholder="optional check" spellcheck="false" style="width:200px"></label>
+    </div>
+  </section>
+
+  <section class="panel scopewrap">
+    <div class="scopehead">
+      <div class="file idle" id="file">No carrier. Paste a file link and press Receive.</div>
+      <div class="mode" id="mode"></div>
+    </div>
+    <div class="screen"><canvas id="scope"></canvas><div class="scale" id="scale">Mb/s per channel</div></div>
+    <div class="band">
+      <div class="k"><span>Band map · each cell is a piece of the file, coloured by the channel that carried it</span></div>
+      <canvas id="band"></canvas>
+      <div class="ruler" id="ruler"><span>0</span><span>¼</span><span>½</span><span>¾</span><span>end</span></div>
+    </div>
+    <div class="readouts">
+      <div class="ro"><span class="k">Received</span><b id="done">—</b></div>
+      <div class="ro"><span class="k">Speed</span><b id="speed">—</b></div>
+      <div class="ro"><span class="k">Time left</span><b id="eta">—</b></div>
+      <div class="ro"><span class="k">vs best single channel</span><b id="gain" class="gain">—</b></div>
+    </div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="channels" id="channels"><div class="empty">Scanning for networks…</div></section>
+
+  <section class="panel log" id="logSec" hidden>
+    <div class="k">Reception log · this session</div>
+    <div id="log"></div>
+  </section>
+
+  <footer>Ropewalk cuts a file into byte ranges and pulls them over every network at once, so it helps big downloads from servers that allow ranged requests (most CDNs, mirrors, installers). It cannot speed up a single stream such as a game session, a call or a video, and a server that refuses ranges is received on one channel.</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('rw.'+k); return v === null ? d : JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('rw.'+k, JSON.stringify(v)) }catch(e){} }
+};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const dyes = () => [0,1,2,3,4,5].map(i => css('--c'+i));
+const fmtRate = b => { const v = b*8/1e6; return v >= 100 ? v.toFixed(0) : v.toFixed(1) };
+const fmtSize = n => { if (n < 0) return '?'; const u=['B','KB','MB','GB','TB']; let i=0; while(n>=1000 && i<4){n/=1000;i++} return (i?n.toFixed(n<10?2:1):n)+' '+u[i] };
+const fmtTime = s => { if(!isFinite(s) || s < 0) return '—'; s=Math.round(s); if(s<60) return s+' s'; const m=Math.floor(s/60); if(m<60) return m+' min '+(s%60)+' s'; return Math.floor(m/60)+' h '+(m%60)+' min' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lamp = (id, cls) => { $(id).className = 'lamp' + (cls ? ' ' + cls : '') };
+
+let links = [], conns = store.get('conns', 2), running = false, trace = {}, bestPeak = 0, lastSnap = null;
+let off = new Set(store.get('off', []));
+const HIST = 240;
+
+function paintConns(){ [...$('#conns').children].forEach(b => b.setAttribute('aria-pressed', String(+b.textContent === conns))) }
+$('#conns').onclick = e => { if (e.target.tagName !== 'BUTTON') return; conns = +e.target.textContent; store.set('conns', conns); paintConns() };
+paintConns();
+
+fetch('/api/hello').then(r => r.json()).then(h => {
+  $('#ver').textContent = 'multi-link receiver · ' + h.version;
+  $('#dir').value = store.get('dir', h.dir);
+  (h.history || []).reverse().forEach(addLog);
+});
+fetch('/api/links').then(r => r.json()).then(ls => { links = ls || []; renderChannels() })
+  .catch(() => { $('#channels').innerHTML = '<div class="empty">Could not read the network adapters.</div>' });
+
+function renderChannels(){
+  const el = $('#channels'), d = dyes();
+  if (!links.length){ el.innerHTML = '<div class="empty">No network with an internet address found. Connect Wi-Fi, a cable or phone tethering, then reopen Ropewalk.</div>'; return }
+  el.innerHTML = '';
+  links.forEach((l, i) => {
+    const ch = document.createElement('div');
+    ch.className = 'panel ch' + (off.has(l.name) ? ' off' : '');
+    ch.dataset.name = l.name;
+    ch.style.setProperty('--c', d[i % d.length]);
+    ch.innerHTML = `<div class="chtop"><span class="chid">CH ${i+1}</span>
+        <label class="sw"><input type="checkbox" ${off.has(l.name)?'':'checked'} aria-label="Use ${esc(l.name)}"><span></span></label></div>
+      <div class="chname">${esc(l.name)}</div><div class="chip">${esc(l.ip)}</div>
+      <div class="meter"><b>—</b><small>Mb/s</small></div>
+      <div class="leds">${'<i></i>'.repeat(24)}</div>
+      <div class="chfoot"><span class="st">standing by</span><span class="sh">—</span></div>`;
+    ch.querySelector('input').onchange = e => {
+      if (e.target.checked) off.delete(l.name); else off.add(l.name);
+      store.set('off', [...off]); ch.classList.toggle('off', !e.target.checked);
+    };
+    el.appendChild(ch);
+  });
+}
+
+$('#slip').onsubmit = async e => {
+  e.preventDefault();
+  if (running){ fetch('/api/cancel', {method:'POST'}); return }
+  const use = links.filter(l => !off.has(l.name)).map(l => l.name);
+  if (!use.length){ showErr('Switch on at least one channel.'); return }
+  store.set('dir', $('#dir').value);
+  showErr(''); trace = {}; bestPeak = 0;
+  const r = await fetch('/api/start', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({url: $('#url').value.trim(), dir: $('#dir').value.trim(), links: use, conns, sha256: $('#sha').value.trim()})});
+  if (!r.ok){ showErr(await r.text()); return }
+  setRunning(true);
+  $('#file').textContent = 'Probing every channel…'; $('#file').classList.remove('idle');
+};
+function setRunning(on){
+  running = on;
+  $('#go').classList.toggle('abort', on);
+  $('#go').querySelector('span').textContent = on ? 'Abort' : 'Receive';
+  $('#url').readOnly = on;
+  lamp('#lpRx', on ? 'on' : '');
+}
+function showErr(t){ const e = $('#err'); e.textContent = t; e.style.display = t ? 'block' : 'none'; lamp('#lpFault', t ? 'bad' : '') }
+
+function connect(){
+  const es = new EventSource('/api/events');
+  es.addEventListener('rope', e => update(JSON.parse(e.data)));
+  es.addEventListener('laid', e => { addLog(JSON.parse(e.data)); setRunning(false) });
+  es.onerror = () => { es.close(); setTimeout(connect, 1500) };
+}
+connect();
+
+function update(s){
+  lastSnap = s;
+  if (!running && !s.finished) setRunning(true);
+  $('#file').textContent = s.file || 'Probing every channel…';
+  const live = s.links.filter(l => l.state !== 'dropped').length;
+  const mode = $('#mode');
+  if (s.ranged){ mode.textContent = live + (live === 1 ? ' channel' : ' channels') + ' · split ranges'; mode.className = 'mode many'; lamp('#lpSplit', 'on') }
+  else if (s.file){ mode.textContent = 'one channel · server refuses ranges'; mode.className = 'mode one'; lamp('#lpSplit', 'warn') }
+  $('#now').textContent = fmtRate(s.finished ? 0 : s.speed);
+  $('#done').innerHTML = s.size > 0 ? Math.floor(s.done * 100 / s.size) + '<small>%</small>' : fmtSize(s.done);
+  $('#speed').innerHTML = fmtRate(s.speed) + '<small>Mb/s</small>';
+  $('#eta').textContent = s.finished ? (s.err ? '—' : fmtTime(s.elapsed) + ' total') : (s.size > 0 && s.speed > 0 ? fmtTime((s.size - s.done) / s.speed) : '—');
+  s.links.forEach(l => bestPeak = Math.max(bestPeak, l.peak));
+  const avg = s.elapsed > 0 ? s.done / s.elapsed : 0;
+  const gain = bestPeak ? (s.finished ? avg : s.speed) / bestPeak : 0;
+  $('#gain').textContent = gain > 0 ? '×' + gain.toFixed(2) : '—';
+  if (s.err) showErr(s.err);
+  const total = s.links.reduce((a, l) => a + l.bytes, 0) || 1;
+  const top = Math.max(1, ...s.links.map(l => l.peak));
+  s.links.forEach(l => {
+    (trace[l.name] ||= []).push(s.finished ? 0 : l.speed); if (trace[l.name].length > HIST) trace[l.name].shift();
+    const ch = [...document.querySelectorAll('.ch')].find(c => c.dataset.name === l.name);
+    if (!ch) return;
+    ch.querySelector('.meter b').textContent = l.state === 'dropped' ? 'OFF' : fmtRate(l.speed);
+    const lit = Math.round(24 * l.speed / top);
+    ch.querySelectorAll('.leds i').forEach((led, k) => led.classList.toggle('lit', k < lit));
+    ch.querySelector('.sh').textContent = Math.round(l.bytes * 100 / total) + '% of file';
+    const st = {probing:'probing', pulling: l.active + (l.active === 1 ? ' line receiving' : ' lines receiving'), idle:'standing by', resting:'lost signal, retrying', dropped:'dropped'}[l.state] || l.state;
+    ch.querySelector('.st').textContent = st;
+    let n = ch.querySelector('.chnote');
+    if (l.note && (l.state === 'dropped' || l.state === 'resting')){
+      if (!n){ n = document.createElement('div'); n.className = 'chnote'; ch.appendChild(n) }
+      n.textContent = l.note;
+    } else if (n) n.remove();
+  });
+  drawBand(s);
+  if (s.finished) setRunning(false);
+}
+
+function fit(c){ const r = c.getBoundingClientRect(), k = devicePixelRatio || 1; const W = Math.round(r.width*k), H = Math.round(r.height*k); if (c.width !== W || c.height !== H){ c.width = W; c.height = H } const g = c.getContext('2d'); g.setTransform(k,0,0,k,0,0); return [g, r.width, r.height] }
+
+// Oscilloscope: graticule plus one phosphor trace per channel, with afterglow.
+function drawScope(){
+  const c = $('#scope'), [g, w, h] = fit(c), d = dyes();
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = css('--grat'); g.lineWidth = 1;
+  for (let i = 1; i < 10; i++){ const x = Math.round(w * i / 10) + .5; g.setLineDash(i === 5 ? [] : [2, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke() }
+  for (let i = 1; i < 6; i++){ const y = Math.round(h * i / 6) + .5; g.setLineDash(i === 3 ? [] : [2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() }
+  g.setLineDash([]);
+  const all = Object.values(trace).flat();
+  const top = Math.max(1, ...all) * 1.15;
+  $('#scale').textContent = 'top ' + fmtRate(top) + ' Mb/s · ' + Math.round(HIST * 0.25) + ' s window';
+  links.forEach((l, i) => {
+    const pts = trace[l.name]; if (!pts || pts.length < 2) return;
+    const col = d[i % d.length];
+    const path = () => { g.beginPath(); pts.forEach((v, k) => { const x = w - (pts.length - 1 - k) * (w / (HIST - 1)), y = h - 6 - (v / top) * (h - 16); k ? g.lineTo(x, y) : g.moveTo(x, y) }) };
+    g.save(); g.shadowColor = col; g.shadowBlur = 10; g.strokeStyle = col; g.globalAlpha = .35; g.lineWidth = 5; path(); g.stroke(); g.restore();
+    g.strokeStyle = col; g.lineWidth = 1.8; path(); g.stroke();
+    const v = pts[pts.length - 1], y = h - 6 - (v / top) * (h - 16);
+    g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 12; g.beginPath(); g.arc(w - 3, y, 3, 0, 7); g.fill(); g.shadowBlur = 0;
+  });
+}
+
+// Band map: the file laid out left to right, one cell per slice.
+function drawBand(s){
+  const c = $('#band'), [g, w, h] = fit(c), d = dyes();
+  g.clearRect(0, 0, w, h);
+  const cells = (s && s.cells) || new Array(480).fill(-1), n = cells.length, cw = w / n;
+  for (let i = 0; i < n; i++){
+    const v = cells[i];
+    if (v < 0){ if (i % 4 === 0){ g.fillStyle = css('--grat'); g.fillRect(i * cw, h / 2 - 1, cw * 2, 2) } continue }
+    g.fillStyle = d[v % d.length]; g.fillRect(i * cw, 3, cw + .6, h - 6);
+  }
+  if (s && s.size > 0){ const r = $('#ruler').children; [0, .25, .5, .75, 1].forEach((f, i) => r[i].textContent = fmtSize(Math.round(s.size * f))) }
+}
+
+function addLog(h){
+  $('#logSec').hidden = false;
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<div class="f"></div><div class="m">${fmtSize(h.size)}</div><div class="m">${fmtTime(h.seconds)}</div>
+    <div class="g ${h.err ? 'x' : ''}">${h.err ? 'failed' : (h.gain ? '×' + h.gain.toFixed(2) : '')}</div>
+    <div style="text-align:right">${h.err ? '' : '<button class="lnk">Show in folder</button>'}</div>`;
+  row.querySelector('.f').textContent = h.file || '(no file)';
+  if (h.err) row.querySelector('.f').title = h.err;
+  const b = row.querySelector('button'); if (b) b.onclick = () => fetch('/api/reveal?path=' + encodeURIComponent(h.path));
+  $('#log').prepend(row);
+}
+(function loop(){ drawScope(); requestAnimationFrame(loop) })();
+addEventListener('resize', () => drawBand(lastSnap));
+drawBand(null);
+</script>
+</body>
+</html>
