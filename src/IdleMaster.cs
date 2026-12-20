@@ -29,8 +29,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Idle Master")]
 [assembly: AssemblyDescription("Two-mode RAM reclaimer with a persistent sentry")]
 [assembly: AssemblyProduct("Idle Master")]
-[assembly: AssemblyVersion("0.31.0.0")]
-[assembly: AssemblyFileVersion("0.31.0.0")]
+[assembly: AssemblyVersion("0.32.0.0")]
+[assembly: AssemblyFileVersion("0.32.0.0")]
 
 namespace IdleMaster
 {
@@ -1035,6 +1035,12 @@ wsl
 wslhost
 vmmem*
 vmcompute
+# NordVPN - also protected in code, so an older ini that still lists it on a
+# kill list does nothing. Your VPN stays connected through every mode.
+NordVPN*
+nordvpn*
+NordUpdate*
+nordsec*
 # Defender
 MsMpEng
 MpDefenderCoreService
@@ -1046,6 +1052,10 @@ IdleMaster
 [protect.services]
 SunshineService
 Tailscale
+# NordVPN (protected in code too)
+nordvpn-service
+NordUpdaterService
+nordsec-threatprotection-service
 # Docker: com.docker.service is the privileged helper the engine talks to, and
 # vmms/WSLService/vmcompute are the backend it runs on.
 com.docker.service
@@ -1155,9 +1165,8 @@ GameManagerService3
 LenovoVantage-*
 Lenovo.Modern.ImController*
 LenovoVantage
-# NordVPN desktop UI (~376 MB - the service keeps the tunnel up)
-NordVPN
-NordUpdateService
+# NordVPN used to be here. It is protected now (in code too) - killing the UI
+# and its updater is what left you unable to connect.
 # ProtonVPN UI (you have both installed)
 ProtonVPN*
 # NVIDIA overlay / ShadowPlay (~107 MB) - NOT the display driver
@@ -1203,8 +1212,6 @@ RzActionSvc
 CortexLauncherService
 LenovoVantageService
 UDCService
-NordUpdaterService
-nordsec-threatprotection-service
 NahimicService
 # WSearch is Windows Search itself, and it is the entry on this list you will
 # actually notice. Stopped, the Start menu cannot resolve its own shortcuts:
@@ -1286,7 +1293,6 @@ SearchIndexer
 #pwsh
 
 [idle.services]
-nordvpn-service
 CoworkVMService
 WpnService
 CDPSvc
@@ -1316,14 +1322,10 @@ LanmanServer
 # in this tool did that. You did. So it lives until the next time you press
 # the button yourself.
 #
-# nordvpn-service is the reason this section exists. It is also handled
-# specially in code: its tunnel is asked to hang up BEFORE the service is
-# stopped, because NordLynx keeps the default route (metric 5, against Wi-Fi's
-# 35) after the service that feeds it is gone, and the machine then routes
-# every packet into a dead pipe - link up, router answering, nothing past it.
+# nordvpn-service is the reason this section exists. It is protected in code
+# now and never stopped at all, so it is no longer listed here.
 # ---------------------------------------------------------------------------
 [services.manual]
-nordvpn-service
 #Tailscale
 
 # ---------------------------------------------------------------------------
@@ -1885,6 +1887,26 @@ C:\Program Files\Tailscale\tailscale-ipn.exe
             "sunshine", "sunshinesvc",
         };
 
+        // NordVPN, protected in code like Tailscale. It used to be on three
+        // lists - the UI on [boost.kill], its updater and Threat Protection on
+        // [boost.services], the service itself on [idle.services] - and the
+        // owner's answer to that was "Idle Master is killing NordVPN, I can't
+        // connect" (2026-12-20). A VPN you have to start by hand after every
+        // boost is not a VPN you have. So no mode, no sentry and no ini line
+        // may touch any of it: the desktop app, its background helpers and the
+        // services the "\NordVPN scheduled start" task and Windows bring up.
+        // Patterns, because the helper names change between releases.
+        private static readonly string[] NeverKillVpn = new string[]
+        {
+            "NordVPN*", "nordvpn*", "NordUpdate*", "nordsec*", "nordlynx*",
+        };
+
+        private static readonly string[] NeverStopServices = new string[]
+        {
+            "nordvpn-service", "NordUpdaterService", "nordsec-threatprotection-service",
+            "nordsec-*", "NordVPN*", "nordlynx*",
+        };
+
         // The Windows shell, as one unit. Absolute Idle recycles the whole thing
         // (see RecycleShell) and Winlogon rebuilds it; nothing that sweeps on a
         // timer may touch a member of it, Overclocked included. A terminated shell
@@ -1950,13 +1972,24 @@ C:\Program Files\Tailscale\tailscale-ipn.exe
             if (IsShellBroker(name)) return true;
             foreach (string p in NeverKill)
                 if (Match(p, name)) return true;
+            foreach (string p in NeverKillVpn)
+                if (Match(p, name)) return true;
             foreach (string p in cfg.Protect)
+                if (Match(p, name)) return true;
+            return false;
+        }
+
+        public static bool IsVpnService(string name)
+        {
+            foreach (string p in NeverStopServices)
                 if (Match(p, name)) return true;
             return false;
         }
 
         public bool IsProtectedService(string name)
         {
+            foreach (string p in NeverStopServices)
+                if (Match(p, name)) return true;
             foreach (string p in cfg.ProtectServices)
                 if (Match(p, name)) return true;
             return false;
@@ -1992,7 +2025,6 @@ C:\Program Files\Tailscale\tailscale-ipn.exe
 
         public bool IsProtectedTree(int pid)
         {
-            if (cfg.ProtectTree.Count == 0) return false;
             if (tree == null) tree = ProcTree.Snapshot();
             // Same race as WindowGuard.Spares: a helper spawned since the
             // snapshot has no parent link yet, and would look like an orphan
@@ -2004,6 +2036,10 @@ C:\Program Files\Tailscale\tailscale-ipn.exe
                 string n = tree.NameOf(cur);
                 if (n == null) continue;
                 foreach (string p in cfg.ProtectTree)
+                    if (Match(p, n)) return true;
+                // Whatever NordVPN starts under itself (a WebView2 worker, a
+                // CLI it shells out to) goes with it, under any name.
+                foreach (string p in NeverKillVpn)
                     if (Match(p, n)) return true;
             }
             return false;
@@ -2480,6 +2516,20 @@ C:\Program Files\Tailscale\tailscale-ipn.exe
                 {
                     ServiceController sc = new ServiceController(name);
                     if (sc.Status == ServiceControllerStatus.Stopped) continue;
+
+                    // Stopping a service takes everything that depends on it
+                    // down too - Windows insists. If NordVPN's service is one
+                    // of those, skipping it in the loop below is not enough:
+                    // it would die with its dependency. Leave the whole thing up.
+                    string keeper = null;
+                    foreach (ServiceController dep in sc.DependentServices)
+                        if (dep.Status != ServiceControllerStatus.Stopped && IsVpnService(dep.ServiceName))
+                        { keeper = dep.ServiceName; break; }
+                    if (keeper != null)
+                    {
+                        log("   . " + name + " is needed by " + keeper + " (protected), skipped");
+                        continue;
+                    }
 
                     foreach (ServiceController dep in sc.DependentServices)
                     {
